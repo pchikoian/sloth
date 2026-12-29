@@ -1,0 +1,14 @@
+# The demo sends every alert to demo-app, which prints it to its log.
+# For real use, add Slack/PagerDuty receivers and route on sloth_severity (page/ticket).
+route:
+  receiver: demo-log
+  group_by: [sloth_service, sloth_slo, sloth_severity]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: demo-log
+    webhook_configs:
+      - url: http://demo-app:8080/alerts
+        send_resolved: true

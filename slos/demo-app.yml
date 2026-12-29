@@ -1,0 +1,52 @@
+# Sloth spec. Each SLO needs only two queries: bad events and total events.
+# Sloth fills in {{.window}} for every window it needs (5m, 30m, 1h, ... 30d).
+version: "prometheus/v1"
+service: "demo-app"
+labels:
+  owner: "my-team"
+slos:
+  - name: "requests-availability"
+    objective: 99.5
+    description: "99.5% of requests succeed (no 5xx) over 30 days."
+    sli:
+      events:
+        error_query: sum(rate(http_request_duration_seconds_count{job="demo-app",code=~"5.."}[{{.window}}]))
+        total_query: sum(rate(http_request_duration_seconds_count{job="demo-app"}[{{.window}}]))
+    alerting:
+      name: DemoAppHighErrorRate
+      labels:
+        team: "my-team"
+      annotations:
+        summary: "demo-app is burning its availability error budget too fast"
+      page_alert:
+        labels:
+          severity: critical
+      ticket_alert:
+        labels:
+          severity: warning
+
+  - name: "requests-latency"
+    objective: 99
+    description: "99% of requests complete within 300ms over 30 days."
+    sli:
+      events:
+        # Slow requests = all requests - requests in the <=300ms bucket.
+        error_query: |
+          (
+            sum(rate(http_request_duration_seconds_count{job="demo-app"}[{{.window}}]))
+            -
+            sum(rate(http_request_duration_seconds_bucket{job="demo-app",le="0.3"}[{{.window}}]))
+          )
+        total_query: sum(rate(http_request_duration_seconds_count{job="demo-app"}[{{.window}}]))
+    alerting:
+      name: DemoAppHighLatency
+      labels:
+        team: "my-team"
+      annotations:
+        summary: "demo-app is burning its latency error budget too fast"
+      page_alert:
+        labels:
+          severity: critical
+      ticket_alert:
+        labels:
+          severity: warning
